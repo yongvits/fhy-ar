@@ -122,3 +122,19 @@ session.write_text(w)
 
 for capture in ("ar-capture.js", "ar-capture.css"):
     (root / capture).write_bytes(Path(__file__).with_name(capture).read_bytes())
+
+# Release verified from the approved CircuStar upload. The base archive and the
+# original single-card pages continue to build as before.
+import hashlib
+import runpy
+import zipfile
+bundle=Path(__file__).with_name("CircuStar-Series.zip")
+if hashlib.sha256(bundle.read_bytes()).hexdigest()!="16e67bbcecb299e0b57a6eb809a67f4d7c39f68ffe70afaf2ccd3b67cd13fda6":
+    raise RuntimeError("CircuStar Series package checksum mismatch")
+with zipfile.ZipFile(bundle) as release:
+    for entry in release.infolist():
+        (root / entry.filename).resolve().relative_to(root.resolve())
+    release.extractall(root)
+extension=root/"apply-series.py"
+runpy.run_path(str(extension),run_name="__main__")
+extension.unlink()
