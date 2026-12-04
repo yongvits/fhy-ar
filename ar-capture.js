@@ -53,17 +53,16 @@
   }
   const layer = document.createElement('section');
   layer.className='fhy-capture'; layer.hidden=true; layer.setAttribute('aria-label','AR capture');
-  layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><button class="fhy-last" type="button" hidden>Last capture</button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><img class="fhy-preview-image" alt="Captured AR photo" hidden><video class="fhy-preview-video" controls playsinline preload="metadata" aria-label="Recorded AR video" hidden></video><span class="fhy-result-label" role="status"></span><div class="fhy-result-actions"><button class="fhy-save" type="button">Open save menu</button><a class="fhy-download">Download file</a><button class="fhy-dismiss" type="button">Close</button></div></div>';
+  layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><button class="fhy-last" type="button" hidden>Last capture</button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><button class="fhy-save" type="button">Save to Photos</button><button class="fhy-dismiss" type="button" aria-label="Close save prompt">×</button><span class="fhy-result-label" role="status" hidden></span></div>';
   document.body.append(layer);
   const $ = (s) => layer.querySelector(s);
   const dock=$('.fhy-capture-dock'),shutter=$('.fhy-shutter'),hint=$('.fhy-capture-hint'),timer=$('.fhy-rec-time');
   const result=$('.fhy-capture-result'),label=$('.fhy-result-label'),save=$('.fhy-save');
   const last=$('.fhy-last');
-  const image=$('.fhy-preview-image'),video=$('.fhy-preview-video'),download=$('.fhy-download');
   const ua=navigator.userAgent||'';
   const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const safari=ios||(/Safari/.test(ua)&&!/Chrome|Chromium|Edg|OPR/.test(ua));
-  let objectUrl='', guidance='', audio=null, latest=null;
+  let audio=null;
   function unlockAudio(){
     try{
       const Audio=window.AudioContext||window.webkitAudioContext;
@@ -100,65 +99,51 @@
     hint.textContent=text;hint.hidden=false;layer.hidden=false;dock.hidden=false;
     clearTimeout(toastTimer);toastTimer=setTimeout(()=>{hint.textContent=photoHint;if(!press&&!rec&&!pending&&!work)dock.hidden=true;},2750);
   }
-  function releasePreview(){
-    video.pause();video.removeAttribute('src');video.load();
-    image.removeAttribute('src');download.removeAttribute('href');
-    if(objectUrl)URL.revokeObjectURL(objectUrl);
-    objectUrl='';file=null;
+  function saveNote(message){
+    label.textContent=message;label.hidden=!message;
   }
-  function holdCapture(blob){
-    latest=blob;
-    last.hidden=false;
-    result.hidden=true;
-    dock.hidden=true;
+  function closeSave(){
+    result.hidden=true;dock.hidden=true;
+    saveNote('');
   }
-  function show(blob){
-    const mime=blob.type.split(';')[0]||'video/mp4';
-    const photo=mime.startsWith('image/'),webm=mime==='video/webm';
-    const ext=photo?(mime==='image/jpeg'?'jpg':'png'):webm?'webm':'mp4';
-    const name='FHY-AR-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext;
-    releasePreview();
-    try{file=new File([blob],name,{type:mime});}catch{}
-    objectUrl=URL.createObjectURL(blob);
-    image.hidden=!photo;video.hidden=photo;
-    if(photo)image.src=objectUrl;else video.src=objectUrl;
-    download.href=objectUrl;download.download=name;
-    save.hidden=!file||typeof navigator.share!=='function';
-    save.textContent=ios?(photo?'Save photo to Photos':webm?'Share video':'Save video to Photos'):'Share file';
-    guidance=ios?(photo?'Choose Save Image in the iPhone menu.':webm?'This WebM clip may not save to Photos. Download it to Files instead.':'Choose Save Video in the iPhone menu.'):(photo?'AR photo ready':'AR video ready');
-    if(ios&&save.hidden)guidance=photo?'Touch and hold the preview to save the image, or download the file.':'Download the clip, open it in Files and choose Share → Save Video, if available.';
-    label.textContent=guidance;
+  function showSave(){
+    if(!file)return;
+    const supported=typeof navigator.share==='function';
+    const webm=file.type==='video/webm';
+    save.hidden=!supported;
+    save.textContent=ios&&!webm?'Save to Photos':'Share file';
+    saveNote(supported&&(ios&&!webm||!ios)?'':supported?'This video format may not save to Photos.':'Open this page in Safari on iPhone to save to Photos.');
     layer.hidden=false;dock.hidden=true;result.hidden=false;
   }
-  function shareUnavailable(capture){
-    if(file!==capture)return;
-    label.textContent=ios
-      ?capture.type.startsWith('image/')
-        ?'Could not open the share menu. Touch and hold the photo to save it, or download the file.'
-        :'Could not open the share menu. Download the clip, then open it in Files and choose Share → Save Video, if available.'
-      :'Could not open the share menu. Use Download file instead.';
+  function holdCapture(blob){
+    const mime=blob.type.split(';')[0]||'video/mp4';
+    const ext=mime==='image/png'?'png':mime==='image/jpeg'?'jpg':mime==='video/webm'?'webm':'mp4';
+    const name='FHY-AR-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext;
+    try{file=new File([blob],name,{type:mime});}catch{file=null;toast('Could not prepare the file.');return;}
+    last.hidden=false;showSave();
   }
   save.addEventListener('click',async()=>{
     const capture=file;
     if(!capture)return;
     const data={files:[capture]};
     try{
-      if(typeof navigator.canShare==='function'&&!navigator.canShare(data)){shareUnavailable(capture);return;}
-      label.textContent=guidance;
-      // Invoke directly from the tap; iOS requires a fresh user gesture.
+      if(typeof navigator.canShare==='function'&&!navigator.canShare(data)){
+        saveNote('This browser cannot share this capture.');return;
+      }
+      if(ios&&capture.type!=='video/webm')saveNote(capture.type.startsWith('image/')?'Choose Save Image in the iPhone menu.':'Choose Save Video in the iPhone menu.');
       await navigator.share(data);
-    }catch(e){if(e.name!=='AbortError')shareUnavailable(capture);}
+      if(file===capture)closeSave();
+    }catch(e){if(file===capture&&e.name!=='AbortError')saveNote('Could not open the save menu. Tap again to retry.');}
   });
   last.addEventListener('click',()=>{
-    if(!latest||!live()||press||pending||work||rec||finalizing)return;
-    clearTimeout(hideTimer);
-    show(latest);
+    if(!file||!live()||press||pending||work||rec||finalizing)return;
+    clearTimeout(hideTimer);showSave();
   });
-  $('.fhy-dismiss').addEventListener('click',()=>{releasePreview();result.hidden=true;dock.hidden=true;});
+  $('.fhy-dismiss').addEventListener('click',closeSave);
   function updateRecording(on){
     layer.classList.toggle('is-recording',on);timer.hidden=!on;
     hint.hidden=on;
-    last.hidden=on||!latest;
+    last.hidden=on||!file;
     if(on){timer.textContent='0:00';dock.hidden=false;layer.hidden=false;}
   }
   function stopRecording(){
