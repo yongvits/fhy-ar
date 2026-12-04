@@ -2,6 +2,55 @@
   const home = document.documentElement;
   if (!home.classList.contains('fhy-kiosk')) return;
   const host = document.getElementById('view');
+  const fast = new URLSearchParams(location.search).get('fps')==='60';
+  const targetFPS=fast?60:30;
+  if(fast){
+    const panel=document.createElement('output');
+    panel.className='fhy-fps';panel.hidden=true;
+    panel.setAttribute('aria-label','Frame rate diagnostics');
+    document.body.append(panel);
+    let source=null, started=0, epoch=0, cameraFrames=0, lastPresented=null, poseFrames=0, recordFrames=0;
+    window.fhyFps={
+      pose(){poseFrames++;},
+      recordFrame(){recordFrames++;},
+      measure(ar,now){
+        if(!ar?.active||ar.mode!=='camera'||!home.classList.contains('fhy-live')){
+          if(source){source=null;epoch++;}
+          panel.hidden=true;
+          return;
+        }
+        const track=ar.stream?.getVideoTracks()[0];
+        if(!track)return;
+        if(track!==source){
+          source=track;const myEpoch=++epoch;
+          started=now;cameraFrames=poseFrames=recordFrames=0;lastPresented=null;
+          panel.hidden=false;panel.textContent='60 fps test · Measuring…';
+          const v=ar.video;
+          if(typeof v.requestVideoFrameCallback==='function'){
+            const count=(_,meta)=>{
+              if(epoch!==myEpoch)return;
+              const n=meta.presentedFrames;
+              if(Number.isFinite(n)){
+                if(lastPresented!==null&&n>lastPresented)cameraFrames+=n-lastPresented;
+                lastPresented=n;
+              }else cameraFrames++;
+              v.requestVideoFrameCallback(count);
+            };
+            v.requestVideoFrameCallback(count);
+          }
+        }
+        const dt=(now-started)/1000;
+        if(dt<1.5)return;
+        const settings=track.getSettings?.()||{};
+        const cam=lastPresented!==null||cameraFrames>0?Math.round(cameraFrames/dt)+' fps':'–';
+        const set=settings.frameRate?Math.round(settings.frameRate)+' fps':'–';
+        const poses=Math.round(poseFrames/dt);
+        const recording=rec?' · Recorder input '+Math.round(recordFrames/dt)+' fps':'';
+        panel.textContent='60 fps test · Camera '+cam+' (set '+set+')\nTracking '+poses+' updates/s'+recording;
+        started=now;cameraFrames=poseFrames=recordFrames=0;
+      }
+    };
+  }
   const layer = document.createElement('section');
   layer.className='fhy-capture'; layer.hidden=true; layer.setAttribute('aria-label','AR capture');
   layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><button class="fhy-last" type="button" hidden>Last capture</button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><img class="fhy-preview-image" alt="Captured AR photo" hidden><video class="fhy-preview-video" controls playsinline preload="metadata" aria-label="Recorded AR video" hidden></video><span class="fhy-result-label" role="status"></span><div class="fhy-result-actions"><button class="fhy-save" type="button">Open save menu</button><a class="fhy-download">Download file</a><button class="fhy-dismiss" type="button">Close</button></div></div>';
@@ -120,13 +169,13 @@
   }
   function startRecording(now){
     if(!videoSupported()){toast('This browser can take photos but cannot record video.');return;}
-    const choices=safari?['video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp8','video/webm','']:['video/webm;codecs=vp8','video/webm','video/mp4',''];
+    const choices=safari?[fast?'video/mp4;codecs=avc1.42002a':'video/mp4;codecs=avc1.42001f','video/mp4','video/webm;codecs=vp8','video/webm','']:['video/webm;codecs=vp8','video/webm','video/mp4',''];
     try{
-      stream=output.captureStream(30);
+      stream=output.captureStream(targetFPS);
       let chosen;
       for(const type of choices){
         if(type&&MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(type))continue;
-        try{chosen=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:5000000});chosen.start();break;}
+        try{chosen=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:fast?7000000:5000000});chosen.start();break;}
         catch{chosen=null;}
       }
       if(!chosen)throw Error('Recorder not supported');
@@ -213,13 +262,13 @@
       }
       if(!pending&&!rec)return;
       if(rec&&(now-startTime>=30000||Math.abs(host.clientWidth/host.clientHeight-aspect)>.22)){stopRecording();return;}
-      if(rec&&now-lastFrame<32)return;
+      if(rec&&now-lastFrame<(fast?15:32))return;
       try {
         if(!composite(ar,renderer))return;
         if(pending==='photo'){pending='';takePhoto();}
         if(pending==='video'){pending='';if(press?.held)startRecording(now);}
         if(rec){
-          lastFrame=now;stream?.getVideoTracks()[0]?.requestFrame?.();
+          lastFrame=now;stream?.getVideoTracks()[0]?.requestFrame?.();window.fhyFps?.recordFrame();
           const seconds=Math.floor((now-startTime)/1000);timer.textContent='0:'+String(seconds).padStart(2,'0');
         }
       }catch{pending='';if(rec)stopRecording();else toast('Could not capture AR.');}
