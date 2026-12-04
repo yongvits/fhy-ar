@@ -89,7 +89,7 @@ script = """
 
 s = page.read_text()
 s = one(s, "<html>", '<html lang="en" class="fhy-kiosk">')
-s = one(s, "</title>", '</title><style>' + css + '</style><link rel="stylesheet" href="ar-capture.css?v=4">')
+s = one(s, "</title>", '</title><style>' + css + '</style><link rel="stylesheet" href="ar-capture.css?v=5">')
 s = one(s, '<div id="view"></div>', '<div id="view" data-fit="cover" aria-label="FHY AR"></div>')
 s = one(s, '<script type="module" src="fhy-motion-viewer.js?v=0.22"></script>',
         '<section id="kiosk-allow" role="region" aria-label="Getting ready for AR">'
@@ -98,7 +98,7 @@ s = one(s, '<script type="module" src="fhy-motion-viewer.js?v=0.22"></script>',
         '<p id="kiosk-note" role="status">Loading AR…</p>'
         '<p id="kiosk-tip">Point your camera at this card once it opens.</p>'
         '<button id="kiosk-start" type="button" hidden>Enable AR camera</button></section>'
-        '<script src="ar-home.js?v=3"></script><script src="ar-capture.js?v=4"></script><script type="module" src="fhy-motion-viewer.js?v=0.22-ar4"></script>')
+        '<script src="ar-home.js?v=3"></script><script src="ar-capture.js?v=5"></script><script type="module" src="fhy-motion-viewer.js?v=0.22-ar4"></script>')
 v = viewer.read_text()
 v = one(v, "./web-ar-session.js?v=0.19", "./web-ar-session.js?v=0.19-ar2")
 v = one(v, "$('startAR').onclick=()=>ar.start('camera');", "$('startAR').onclick=()=>ar.start('camera');"
