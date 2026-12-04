@@ -22,3 +22,6 @@
 .fhy-capture .fhy-download{display:inline-grid;place-items:center;min-height:44px;padding:8px 13px;border-radius:9px;background:#383940;color:#fff;text-decoration:none;touch-action:manipulation}
 
 .fhy-capture .fhy-last{position:absolute;top:13px;left:calc(50% + 46px);white-space:nowrap;min-height:44px;padding:0 8px;border:1px solid #ffffff45;border-radius:12px;background:#151619de;color:#fff;font-size:12px;touch-action:manipulation}
+
+.fhy-fps[hidden]{display:none!important}
+.fhy-fps{position:fixed;z-index:11;left:12px;top:calc(env(safe-area-inset-top,0px) + 54px);padding:7px 10px;border-radius:8px;background:#151619de;color:#fff;pointer-events:none;white-space:pre-wrap;font:500 12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
