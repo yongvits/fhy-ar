@@ -52,21 +52,21 @@ script = """
     }
     if (/permission denied/i.test(text)) {
       inFlight = false;
-      open('ถ้า Safari บล็อกกล้อง ให้เปิดสิทธิ์กล้องสำหรับเว็บนี้แล้วลองอีกครั้ง', 'แตะเปิดกล้อง AR', false); return;
+      open('Allow camera access for this site in Safari, then try again.', 'Enable AR camera', false); return;
     }
     if (/^Tracker error|initialization timed out|Target image could not load|Worker failed/i.test(text)) {
-      inFlight = false; open('โหลด AR ไม่สำเร็จ', 'โหลดใหม่', true); return;
+      inFlight = false; open('Could not load AR.', 'Reload', true); return;
     }
     if (/Camera is unavailable|requires HTTPS|not supported|not found|could not start|not readable|not allowed/i.test(text)) {
-      inFlight = false; open('ยังเปิดกล้องไม่ได้ ลองเปิดจาก Safari แล้วอนุญาตกล้อง', 'ลองเปิดกล้อง', false); return;
+      inFlight = false; open('Open this page in Safari and allow camera access.', 'Try camera again', false); return;
     }
     if (inFlight && text && !/^(Preparing|Target ready|TraceAR unavailable)/.test(text)) {
-      inFlight = false; open('ยังเปิดกล้องไม่ได้', 'ลองเปิดกล้อง', false);
+      inFlight = false; open('Could not open the camera.', 'Try camera again', false);
     }
   }
   new MutationObserver(onState).observe(state, {childList:true, characterData:true, subtree:true});
   new MutationObserver(() => {
-    if (/^Could not load FHY/.test(load.textContent)) open('โหลด AR ไม่สำเร็จ', 'โหลดใหม่', true);
+    if (/^Could not load FHY/.test(load.textContent)) open('Could not load AR.', 'Reload', true);
   }).observe(load, {childList:true, characterData:true, subtree:true});
   window.addEventListener('fhy-session-ready', () => { ready = true; if (!started) run(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && (!started || resume)) run(); });
@@ -76,12 +76,12 @@ script = """
 """
 
 s = page.read_text()
-s = one(s, "<html>", '<html lang="th" class="fhy-kiosk">')
-s = one(s, "</title>", '</title><link rel="stylesheet" href="ar-home.css?v=1"><link rel="stylesheet" href="ar-capture.css?v=1">')
+s = one(s, "<html>", '<html lang="en" class="fhy-kiosk">')
+s = one(s, "</title>", '</title><link rel="stylesheet" href="ar-home.css?v=1"><link rel="stylesheet" href="ar-capture.css?v=2">')
 s = one(s, '<div id="view"></div>', '<div id="view" data-fit="cover" aria-label="FHY AR"></div>')
 s = one(s, '<script type="module" src="fhy-motion-viewer.js?v=0.22"></script>',
-        '<div id="kiosk-allow" role="region" aria-label="เปิดกล้อง AR" hidden><p id="kiosk-note"></p><button id="kiosk-start" type="button">แตะเปิดกล้อง AR</button></div>'
-        '<script src="ar-home.js?v=1"></script><script src="ar-capture.js?v=1"></script><script type="module" src="fhy-motion-viewer.js?v=0.22-ar2"></script>')
+        '<div id="kiosk-allow" role="region" aria-label="Enable AR camera" hidden><p id="kiosk-note"></p><button id="kiosk-start" type="button">Enable AR camera</button></div>'
+        '<script src="ar-home.js?v=2"></script><script src="ar-capture.js?v=2"></script><script type="module" src="fhy-motion-viewer.js?v=0.22-ar2"></script>')
 v = viewer.read_text()
 v = one(v, "./web-ar-session.js?v=0.19", "./web-ar-session.js?v=0.19-ar1")
 v = one(v, "$('startAR').onclick=()=>ar.start('camera');", "$('startAR').onclick=()=>ar.start('camera');"
