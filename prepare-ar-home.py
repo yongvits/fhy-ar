@@ -1,6 +1,5 @@
 """Make the public entry point camera-only; leave fhy-motion.html unchanged."""
 from pathlib import Path
-import re
 import sys
 
 root = Path(sys.argv[1])
@@ -78,11 +77,11 @@ script = """
 
 s = page.read_text()
 s = one(s, "<html>", '<html lang="th" class="fhy-kiosk">')
-s = one(s, "</title>", '</title><link rel="stylesheet" href="ar-home.css?v=1">')
+s = one(s, "</title>", '</title><link rel="stylesheet" href="ar-home.css?v=1"><link rel="stylesheet" href="ar-capture.css?v=1">')
 s = one(s, '<div id="view"></div>', '<div id="view" data-fit="cover" aria-label="FHY AR"></div>')
 s = one(s, '<script type="module" src="fhy-motion-viewer.js?v=0.22"></script>',
         '<div id="kiosk-allow" role="region" aria-label="เปิดกล้อง AR" hidden><p id="kiosk-note"></p><button id="kiosk-start" type="button">แตะเปิดกล้อง AR</button></div>'
-        '<script src="ar-home.js?v=1"></script><script type="module" src="fhy-motion-viewer.js?v=0.22-ar1"></script>')
+        '<script src="ar-home.js?v=1"></script><script src="ar-capture.js?v=1"></script><script type="module" src="fhy-motion-viewer.js?v=0.22-ar2"></script>')
 v = viewer.read_text()
 v = one(v, "./web-ar-session.js?v=0.19", "./web-ar-session.js?v=0.19-ar1")
 v = one(v, "$('startAR').onclick=()=>ar.start('camera');", "$('startAR').onclick=()=>ar.start('camera');"
@@ -90,8 +89,15 @@ v = one(v, "$('startAR').onclick=()=>ar.start('camera');", "$('startAR').onclick
 w = session.read_text()
 w = one(w, "s=Math.min(this.host.clientWidth/fw,this.host.clientHeight/fh)",
         "s=(this.host.dataset.fit==='cover'?Math.max:Math.min)(this.host.clientWidth/fw,this.host.clientHeight/fh)")
+v = one(v, "renderer.render(world,camera);trackingOverlay.draw(ar)",
+        "renderer.render(world,camera);if(window.fhyCapture)window.fhyCapture.frame(ar,renderer,now);trackingOverlay.draw(ar)")
+w = one(w, 'this.bc.drawImage(c,0,0)', 'this.bc.drawImage(c,0,0);this.fhyHasCameraFrame=true')
+w = one(w, 'this.mode=mode;this.active=true;', 'this.mode=mode;this.fhyHasCameraFrame=false;this.active=true;')
 page.write_text(s)
 viewer.write_text(v)
 session.write_text(w)
 (root / "ar-home.css").write_text(css)
 (root / "ar-home.js").write_text(script)
+
+for capture in ("ar-capture.js", "ar-capture.css"):
+    (root / capture).write_bytes(Path(__file__).with_name(capture).read_bytes())
