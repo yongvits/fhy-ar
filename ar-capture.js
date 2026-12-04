@@ -4,16 +4,17 @@
   const host = document.getElementById('view');
   const layer = document.createElement('section');
   layer.className='fhy-capture'; layer.hidden=true; layer.setAttribute('aria-label','AR capture');
-  layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><img class="fhy-preview-image" alt="Captured AR photo" hidden><video class="fhy-preview-video" controls playsinline preload="metadata" aria-label="Recorded AR video" hidden></video><span class="fhy-result-label" role="status"></span><div class="fhy-result-actions"><button class="fhy-save" type="button">Open save menu</button><a class="fhy-download">Download file</a><button class="fhy-dismiss" type="button">Close</button></div></div>';
+  layer.innerHTML='<p class="fhy-rec-time" hidden></p><div class="fhy-capture-dock" hidden><button class="fhy-shutter" type="button" aria-label="Tap for photo. Hold to record."><span></span></button><button class="fhy-last" type="button" hidden>Last capture</button><p class="fhy-capture-hint">Tap for photo · Hold to record</p></div><div class="fhy-capture-result" hidden><img class="fhy-preview-image" alt="Captured AR photo" hidden><video class="fhy-preview-video" controls playsinline preload="metadata" aria-label="Recorded AR video" hidden></video><span class="fhy-result-label" role="status"></span><div class="fhy-result-actions"><button class="fhy-save" type="button">Open save menu</button><a class="fhy-download">Download file</a><button class="fhy-dismiss" type="button">Close</button></div></div>';
   document.body.append(layer);
   const $ = (s) => layer.querySelector(s);
   const dock=$('.fhy-capture-dock'),shutter=$('.fhy-shutter'),hint=$('.fhy-capture-hint'),timer=$('.fhy-rec-time');
   const result=$('.fhy-capture-result'),label=$('.fhy-result-label'),save=$('.fhy-save');
+  const last=$('.fhy-last');
   const image=$('.fhy-preview-image'),video=$('.fhy-preview-video'),download=$('.fhy-download');
   const ua=navigator.userAgent||'';
   const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const safari=ios||(/Safari/.test(ua)&&!/Chrome|Chromium|Edg|OPR/.test(ua));
-  let objectUrl='', guidance='', audio=null;
+  let objectUrl='', guidance='', audio=null, latest=null;
   function unlockAudio(){
     try{
       const Audio=window.AudioContext||window.webkitAudioContext;
@@ -56,6 +57,12 @@
     if(objectUrl)URL.revokeObjectURL(objectUrl);
     objectUrl='';file=null;
   }
+  function holdCapture(blob){
+    latest=blob;
+    last.hidden=false;
+    result.hidden=true;
+    dock.hidden=true;
+  }
   function show(blob){
     const mime=blob.type.split(';')[0]||'video/mp4';
     const photo=mime.startsWith('image/'),webm=mime==='video/webm';
@@ -93,10 +100,16 @@
       await navigator.share(data);
     }catch(e){if(e.name!=='AbortError')shareUnavailable(capture);}
   });
+  last.addEventListener('click',()=>{
+    if(!latest||!live()||press||pending||work||rec||finalizing)return;
+    clearTimeout(hideTimer);
+    show(latest);
+  });
   $('.fhy-dismiss').addEventListener('click',()=>{releasePreview();result.hidden=true;dock.hidden=true;});
   function updateRecording(on){
     layer.classList.toggle('is-recording',on);timer.hidden=!on;
     hint.hidden=on;
+    last.hidden=on||!latest;
     if(on){timer.textContent='0:00';dock.hidden=false;layer.hidden=false;}
   }
   function stopRecording(){
@@ -124,7 +137,7 @@
         stream?.getTracks().forEach(t=>t.stop());stream=null;finalizing=false;
         const mime=parts.find(b=>/^video\//i.test(b.type))?.type||chosen.mimeType||'video/mp4';
         const blob=new Blob(parts,{type:mime});parts=[];
-        if(blob.size>0)show(blob);else toast('No video was recorded. Hold the shutter and try again.');
+        if(blob.size>0)holdCapture(blob);else toast('No video was recorded. Hold the shutter and try again.');
       };
       updateRecording(true);cue('start');
     }catch{
@@ -133,7 +146,7 @@
   }
   function takePhoto(){
     work=true;
-    output.toBlob(blob=>{work=false;if(blob?.size){cue('photo');show(blob);}else toast('Could not take the photo.');},ios?'image/jpeg':'image/png',0.95);
+    output.toBlob(blob=>{work=false;if(blob?.size){cue('photo');holdCapture(blob);}else toast('Could not take the photo.');},ios?'image/jpeg':'image/png',0.95);
   }
   function composite(ar,renderer){
     const box=host.getBoundingClientRect(),top=renderer.domElement;
