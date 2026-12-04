@@ -77,22 +77,26 @@ script = """
 
 s = page.read_text()
 s = one(s, "<html>", '<html lang="en" class="fhy-kiosk">')
-s = one(s, "</title>", '</title><link rel="stylesheet" href="ar-home.css?v=1"><link rel="stylesheet" href="ar-capture.css?v=3">')
+s = one(s, "</title>", '</title><link rel="stylesheet" href="ar-home.css?v=1"><link rel="stylesheet" href="ar-capture.css?v=4">')
 s = one(s, '<div id="view"></div>', '<div id="view" data-fit="cover" aria-label="FHY AR"></div>')
 s = one(s, '<script type="module" src="fhy-motion-viewer.js?v=0.22"></script>',
         '<div id="kiosk-allow" role="region" aria-label="Enable AR camera" hidden><p id="kiosk-note"></p><button id="kiosk-start" type="button">Enable AR camera</button></div>'
-        '<script src="ar-home.js?v=2"></script><script src="ar-capture.js?v=3"></script><script type="module" src="fhy-motion-viewer.js?v=0.22-ar2"></script>')
+        '<script src="ar-home.js?v=2"></script><script src="ar-capture.js?v=4"></script><script type="module" src="fhy-motion-viewer.js?v=0.22-ar3"></script>')
 v = viewer.read_text()
-v = one(v, "./web-ar-session.js?v=0.19", "./web-ar-session.js?v=0.19-ar1")
+v = one(v, "./web-ar-session.js?v=0.19", "./web-ar-session.js?v=0.19-ar2")
 v = one(v, "$('startAR').onclick=()=>ar.start('camera');", "$('startAR').onclick=()=>ar.start('camera');"
         "if(document.documentElement.classList.contains('fhy-kiosk'))window.dispatchEvent(new Event('fhy-session-ready'));")
 w = session.read_text()
 w = one(w, "s=Math.min(this.host.clientWidth/fw,this.host.clientHeight/fh)",
         "s=(this.host.dataset.fit==='cover'?Math.max:Math.min)(this.host.clientWidth/fw,this.host.clientHeight/fh)")
 v = one(v, "renderer.render(world,camera);trackingOverlay.draw(ar)",
-        "renderer.render(world,camera);if(window.fhyCapture)window.fhyCapture.frame(ar,renderer,now);trackingOverlay.draw(ar)")
+        "renderer.render(world,camera);if(window.fhyCapture)window.fhyCapture.frame(ar,renderer,now);window.fhyFps?.measure(ar,now);trackingOverlay.draw(ar)")
 w = one(w, 'this.bc.drawImage(c,0,0)', 'this.bc.drawImage(c,0,0);this.fhyHasCameraFrame=true')
 w = one(w, 'this.mode=mode;this.active=true;', 'this.mode=mode;this.fhyHasCameraFrame=false;this.active=true;')
+# Fast test is available only on the public kiosk with ?fps=60.
+w = one(w, "frameRate:{ideal:30,max:30}", "frameRate:window.fhyFps?{ideal:60,max:60}:{ideal:30,max:30}")
+w = one(w, "now-(this.lastCapture??-Infinity)<33", "now-(this.lastCapture??-Infinity)<(window.fhyFps?15:33)")
+w = one(w, "if(accepted){this.lastFrameTime=r.time;", "if(accepted){window.fhyFps?.pose();this.lastFrameTime=r.time;")
 page.write_text(s)
 viewer.write_text(v)
 session.write_text(w)
