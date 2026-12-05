@@ -256,3 +256,38 @@ def apply_fast_camera(root):
         edit(path,'id="kiosk-start" type="button" hidden','id="kiosk-start" type="button"')
     edit("fhy-motion.html","fhy-motion-viewer.js?v=0.22-cert","fhy-motion-viewer.js?v=0.22-fastcam")
 apply_fast_camera(root)
+
+# Prevent an out-of-scope certificate callback from aborting the render loop.
+# Present the first real background frame without waiting for the tracker.
+def fix_camera_frame_delivery(root):
+    def edit(path, pairs):
+        f = root / path
+        s = f.read_text()
+        for before, after in pairs:
+            if s.count(before) != 1:
+                raise RuntimeError("Unexpected frame-start hook in " + path)
+            s = s.replace(before, after, 1)
+        f.write_text(s)
+    for path,old,new in (
+        ("series-viewer.js","./series-session.js?v=3","./series-session.js?v=4"),
+        ("fhy-motion-viewer.js","./web-ar-session.js?v=0.19-fastcam","./web-ar-session.js?v=0.19-firstframe"),
+    ):
+        edit(path, [
+            ("const $=id=>", "let updateFhyCertificate;\nconst $=id=>"),
+            ("const updateFhyCertificate=liftFhyCertificate(root,model);",
+             "try{updateFhyCertificate=liftFhyCertificate(root,model);}catch(error){console.warn('FHY certificate unavailable',error);}"),
+            ("updateFhyCertificate(camera,", "updateFhyCertificate?.(camera,"),
+            (old,new),
+        ])
+    for path in ("series-session.js","web-ar-session.js"):
+        edit(path, [
+            ("this.cc.drawImage(this.snapshot,0,0,c.width,c.height);",
+             "this.cc.drawImage(this.snapshot,0,0,c.width,c.height);\n if(!this.fhyHasCameraFrame){this.presentFrame();if(document.documentElement.classList.contains('fhy-kiosk'))window.dispatchEvent(new Event('fhy-camera-frame'));}"),
+        ])
+    for page,old,new in (
+        ("index.html","series-viewer.js?v=6","series-viewer.js?v=7"),
+        ("fhy-solo.html","fhy-motion-viewer.js?v=0.22-ar6","fhy-motion-viewer.js?v=0.22-ar7"),
+        ("fhy-motion.html","fhy-motion-viewer.js?v=0.22-fastcam","fhy-motion-viewer.js?v=0.22-firstframe"),
+    ):
+        edit(page,[(old,new)])
+fix_camera_frame_delivery(root)
