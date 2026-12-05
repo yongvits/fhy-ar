@@ -181,3 +181,26 @@ def apply_certificate_peek(root):
     edit("index.html", [("series-viewer.js?v=2", "series-viewer.js?v=3")])
 
 apply_certificate_peek(root)
+
+# Place certificates beside the feet, then composite Onimaru behind the
+# front artwork but in front of every interior backdrop layer.
+def apply_feet_layout(root):
+    def change(file, before, after):
+        p = root / file
+        s = p.read_text()
+        if s.count(before) != 1:
+            raise RuntimeError("Unexpected foot-clearance patch in " + file)
+        p.write_text(s.replace(before, after, 1))
+
+    change("certificate-peek.js",
+        " plaque.position.copy(seat.worldToLocal(root.localToWorld(new Vector3(-.068,-.179,-.145))));",
+        " plaque.position.copy(seat.worldToLocal(root.localToWorld(new Vector3(-.098,-.197,-.100))));\n plaque.scale.multiplyScalar(.66);")
+    change("series-scene.js", "m.material=new T.MeshBasicMaterial({map:old.map,color:old.color||0xffffff,side:T.DoubleSide,depthWrite:true,name:'Bake.003'});",
+        "m.material=new T.MeshBasicMaterial({map:old.map,color:old.color||0xffffff,side:T.DoubleSide,transparent:true,opacity:1,forceSinglePass:true,depthTest:true,depthWrite:true,name:'Bake.003'});\n   m.renderOrder=90;m.userData.fhyForeground=true;")
+    change("series-scene.js", "./certificate-peek.js?v=1", "./certificate-peek.js?v=2")
+    change("series-kratib.js", "./certificate-peek.js?v=1", "./certificate-peek.js?v=2")
+    change("series-viewer.js", "./series-scene.js?v=3", "./series-scene.js?v=4")
+    change("series-viewer.js", "./series-kratib.js?v=2", "./series-kratib.js?v=3")
+    change("index.html", "series-viewer.js?v=3", "series-viewer.js?v=4")
+
+apply_feet_layout(root)
