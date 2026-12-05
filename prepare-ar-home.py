@@ -291,3 +291,30 @@ def fix_camera_frame_delivery(root):
     ):
         edit(page,[(old,new)])
 fix_camera_frame_delivery(root)
+
+# Restore visible eye closure using the authored weight curve on the actual eye geometry.
+(root / 'kratib-eyelids.js').write_text("import * as T from './vendor/three.js';\n\nconst EYES=[{x:-.367,y:.851,half:.112},{x:-.642,y:.835,half:.111}];\nconst PUPIL_ISLAND_SEEDS=[0,1,2,3,4,15,19,20,21,22,32,33];\nfunction pupilIndices(mesh){\n const n=mesh.geometry.attributes.position.count;\n const adjacency=Array.from({length:n},()=>[]);\n const indices=mesh.geometry.index;\n for(let i=0;i<indices.count;i+=3){\n  const a=indices.getX(i),b=indices.getX(i+1),c=indices.getX(i+2);\n  adjacency[a].push(b,c);adjacency[b].push(a,c);adjacency[c].push(a,b);\n }\n const todo=PUPIL_ISLAND_SEEDS.slice(),seen=new Set();\n while(todo.length){const i=todo.pop();if(seen.has(i))continue;seen.add(i);todo.push(...adjacency[i]);}\n return seen;\n}\nfunction buildTarget(mesh,indices,isPupil=false){\n const p=mesh.geometry.attributes.position,delta=new Float32Array(p.count*3);\n for(const i of indices){\n  const x=p.getX(i),y=p.getY(i),e=x<-.51?EYES[1]:EYES[0],u=T.MathUtils.clamp((x-e.x)/e.half,-1,1);\n  // Keep both corners and the original head skin, and fold the white and\n  // iris down to a slight concave crease in the head's bind space.\n  const seam=e.y-.018+.028*u*u;\n  if(isPupil){\n   delta[3*i+1]=(seam-y)*.955;\n   // Narrow the iris as it disappears behind the skin-coloured eyelid.\n   const center=x<-.51?-.613:-.374;\n   delta[3*i]=(center-x)*.63;\n  }else{\n   // The white surface also fills the eye socket. Keep its silhouette as\n   // the eyelid settles over it rather than collapsing it and leaving a hole.\n   delta[3*i+1]=-.0033*(1-u*u);\n  }\n }\n const attr=new T.Float32BufferAttribute(delta,3);attr.name='eye.close';\n mesh.geometry.morphTargetsRelative=true;\n mesh.geometry.morphAttributes.position=[attr];mesh.updateMorphTargets();\n}\nexport function buildKratibEyelids(g,face){\n const curve=face.tracks[0],base=g.scene.getObjectByName('13_roasted_pork_Edit_mesh');\n const close=base?.morphTargetDictionary?.['eye.close'];\n if(close==null)throw Error('KRATIB eye.close keys not found');\n let lids,pupils;\n g.scene.traverse(o=>{\n  if(!o.isSkinnedMesh)return;\n  const a=g.parser.associations.get(o);\n  if(a?.meshes!==4)return;\n  if(a.primitives===0&&o.geometry.attributes.position.count===2108)pupils=o;\n  if(a.primitives===1&&o.geometry.attributes.position.count===120)lids=o;\n });\n if(!lids||!pupils)throw Error('KRATIB eye surfaces missing');\n const pupilVertices=pupilIndices(pupils);\n if(pupilVertices.size!==152)throw Error('Unexpected KRATIB pupil isolation: '+pupilVertices.size);\n buildTarget(lids,Array.from({length:120},(_,i)=>i));buildTarget(pupils,pupilVertices,true);\n const stride=curve.getValueSize();\n const values=Float32Array.from(curve.times,(_,frame)=>curve.values[frame*stride+close]);\n const tracks=[lids,pupils].map(o=>new T.NumberKeyframeTrack(o.name+'.morphTargetInfluences[0]',curve.times,values));\n const skin=new T.Color('#bb7953');let open,canvas,ctx,map,last=-1;\n const pos=lids.geometry.attributes.position;\n if(typeof document!=='undefined'){\n  canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;ctx=canvas.getContext('2d');\n  if(ctx){\n   const uv=new Float32Array(pos.count*2);\n   for(let i=0;i<pos.count;i++){\n    const x=pos.getX(i),e=x<-.51?EYES[1]:EYES[0];\n    uv[i*2]=.5+(x-e.x)/.238;\n    uv[i*2+1]=.5+(pos.getY(i)-e.y)/.222;\n   }\n   lids.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));\n   map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;\n   map.minFilter=T.LinearFilter;map.magFilter=T.LinearFilter;map.generateMipmaps=false;\n  }\n }\n return {tracks,lids,pupils,update(){\n  open??=lids.material.color.clone();\n  const weight=lids.morphTargetInfluences[0]||0;\n  const grade=T.MathUtils.smoothstep(weight,.38,.99);\n  if(!map){lids.material.color.copy(open).lerp(skin,grade);return;}\n  if(lids.material.map!==map){lids.material.map=map;lids.material.color.set(0xffffff);lids.material.needsUpdate=true;}\n  const level=Math.round(grade*32);\n  if(level===last)return;\n  last=level;\n  ctx.fillStyle='#'+open.clone().lerp(skin,level/32).getHexString();\n  ctx.fillRect(0,0,128,128);\n  if(level>9){\n   ctx.globalAlpha=(level-9)/23;\n   ctx.strokeStyle='#4f2921';ctx.lineWidth=6;ctx.lineCap='round';\n   ctx.beginPath();ctx.moveTo(13,42);ctx.quadraticCurveTo(63,68,114,44);ctx.stroke();\n   ctx.globalAlpha=1;\n  }\n  map.needsUpdate=true;\n }};\n}\n")
+def install_kratib_eyelids(root):
+    def change(path, pairs):
+        f=root/path
+        s=f.read_text()
+        for a,b in pairs:
+            if s.count(a)!=1:
+                raise RuntimeError("Unexpected KRATIB blink patch in "+path)
+            s=s.replace(a,b,1)
+        f.write_text(s)
+    change("kratib-look.js",[
+        ("import * as T", "import {buildKratibEyelids} from './kratib-eyelids.js?v=1';\nimport * as T"),
+        (" const clip=new T.AnimationClip", " const eyelids=buildKratibEyelids(g,face);\n const clip=new T.AnimationClip"),
+        ("[...body.tracks,...face.tracks]", "[...body.tracks,...face.tracks,...eyelids.tracks]"),
+        ("return {carrier,mixer,clip};", "return {carrier,mixer,clip,eyelids};"),
+    ])
+    change("series-kratib.js",[
+        ("from './kratib-look.js';", "from './kratib-look.js?v=blink9';"),
+        ("{carrier,mixer}=assembleRig", "{carrier,mixer,eyelids}=assembleRig"),
+        ("let elapsed=0;", "let elapsed=0;\n mixer.update(0);eyelids.update();"),
+        ("mixer.update(dt);top.paint", "mixer.update(dt);eyelids.update();top.paint"),
+    ])
+    change("series-viewer.js",[("./series-kratib.js?v=3","./series-kratib.js?v=4")])
+    change("index.html",[("series-viewer.js?v=7","series-viewer.js?v=8")])
+install_kratib_eyelids(root)
