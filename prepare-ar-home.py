@@ -666,3 +666,17 @@ for path,edits in [
  for before,after in edits:
   content=one(content,before,after)
  f.write_text(content,encoding="utf-8")
+
+# STICK: lift the pitch five degrees, keeping the approved yaw, roll and pivot.
+for path,edits in [
+ ("index.html",[("series-viewer.js?v=22","series-viewer.js?v=23")]),
+ ("series-viewer.js",[("series-stick.js?v=2","series-stick.js?v=3")]),
+ ("stick-preview.html",[("stick-preview.js?v=2","stick-preview.js?v=3"),("./?v=stickpose2","./?v=stickpitch3")]),
+ ("stick-preview.js",[("series-stick.js?v=2","series-stick.js?v=3")]),
+ ("series-stick.js",[('pivot.rotation.set(-.30,-.68,.29,"ZYX")','pivot.rotation.set(-.30-T.MathUtils.degToRad(5),-.68,.29,"ZYX")')]),
+]:
+ f=root/path
+ content=f.read_text(encoding="utf-8")
+ for before,after in edits:
+  content=one(content,before,after)
+ f.write_text(content,encoding="utf-8")
