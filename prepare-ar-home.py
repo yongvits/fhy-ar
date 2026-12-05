@@ -485,3 +485,31 @@ for wheel_path,edits in [
     for before,after in edits:
         content=one(content,before,after)
     f.write_text(content,encoding="utf-8")
+
+# SMILE #002, sixth CircuStar WebAR card and standalone 3D preview.
+smile_bundle=Path(__file__).with_name("CircuStar-Smile.zip")
+if hashlib.sha256(smile_bundle.read_bytes()).hexdigest()!="88085bd5a5fe764df1069a06de2322961eeb04ff5b64e621335ca98db6bb7de2":
+    raise RuntimeError("Unexpected SMILE asset bundle")
+with zipfile.ZipFile(smile_bundle) as extension:
+    if not all(p.startswith("smile/") or p in ("posters/smile.webp","series-smile.js","smile-preview.html","smile-preview.js") for p in extension.namelist()):
+        raise RuntimeError("Unexpected SMILE asset path")
+    extension.extractall(root)
+for file,edits in [
+    ("index.html",[
+        (" + PUNGPUNG</title>"," + PUNGPUNG + SMILE</title>"),
+        ("Five cards to scan","Six cards to scan"),
+        ('<figcaption>PUNGPUNG</figcaption></figure></div>', '<figcaption>PUNGPUNG</figcaption></figure><figure id="series-smile" hidden><img class="fhy-guide-image" src="posters/smile.webp" alt="SMILE card"><figcaption>SMILE</figcaption></figure></div>'),
+        ("fast-camera-home.js?v=3","fast-camera-home.js?v=4"),
+        ("series-viewer.js?v=15","series-viewer.js?v=16"),
+    ]),
+    ("fast-camera-home.js",[("['fhy','onimaro','kratib','tempuro','pungpung']","['fhy','onimaro','kratib','tempuro','pungpung','smile']")]),
+    ("series-viewer.js",[
+        ("then(m=>m.loadPungpungScene())]};","then(m=>m.loadPungpungScene())],\n smile:['SMILE',()=>import('./series-smile.js?v=1').then(m=>m.loadSmileScene())]};"),
+        ("url:'./pungpung/print-target.webp',physicalWidth:.3,roi:[.15,.22,.70,.60]}]","url:'./pungpung/print-target.webp',physicalWidth:.3,roi:[.15,.22,.70,.60]},{id:'smile',url:'./smile/print-target.webp',physicalWidth:.3,roi:[.06,.20,.88,.68]}]"),
+    ]),
+]:
+    f=root/file
+    content=f.read_text(encoding="utf-8")
+    for before,after in edits:
+        content=one(content,before,after)
+    f.write_text(content,encoding="utf-8")
