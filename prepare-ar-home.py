@@ -138,3 +138,46 @@ with zipfile.ZipFile(bundle) as release:
 extension=root/"apply-series.py"
 runpy.run_path(str(extension),run_name="__main__")
 extension.unlink()
+
+# Keep the two newer certificates inside the cabinet, without touching FHY.
+(root / 'certificate-peek.js').write_text("import {Vector3} from './vendor/three.js';\n\n// Preserve the FHY plaque's angle and size, but nest it in the actual\n// Onimaru/KRATIB cutout. Matching local Spark coordinates alone placed it\n// under the printed card once the target was fitted to its inner bounds.\nexport function recessCertificate(root,interior,plaque){\n if(!plaque?.parent)throw Error('Missing certificate');\n const source=plaque.parent;\n const seat=source.clone(false);seat.name='Recessed certificate';\n interior.add(seat);seat.add(plaque);\n seat.updateWorldMatrix(true,false);\n plaque.position.copy(seat.worldToLocal(root.localToWorld(new Vector3(-.068,-.179,-.145))));\n plaque.visible=false;\n const eye=new Vector3();\n return (camera,depthScale=1)=>{\n  if(!camera){plaque.visible=false;return false;}\n  camera.getWorldPosition(eye);root.worldToLocal(eye);\n  const z=eye.z*depthScale;\n  const angle=Math.atan2(eye.y,Math.hypot(eye.x,z))*180/Math.PI;\n  plaque.visible=z>0&&angle>=(plaque.visible?13:18);\n  return plaque.visible;\n };\n}\n")
+# Runs after the approved three-card bundle. No asset changes.
+def apply_certificate_peek(root):
+    def edit(path, pairs):
+        file = root / path
+        content = file.read_text()
+        for before, after in pairs:
+            if content.count(before) != 1:
+                raise RuntimeError("Unexpected certificate patch site in " + path)
+            content = content.replace(before, after, 1)
+        file.write_text(content)
+    import_line = "import {recessCertificate} from './certificate-peek.js?v=1';\n"
+    for path, clue in (
+        ("series-scene.js", " root.updateMatrixWorld(true);createFrameMask(root,inner,masks);"),
+        ("series-kratib.js", " root.updateMatrixWorld(true);createFrameMask(root,inner,masks);"),
+    ):
+        where = (
+            clue if path == "series-scene.js" else
+            " const top=makeCircusSigns(signs,atlas,spec);"
+        )
+        if path == "series-scene.js":
+            edit(path, [
+                ("import * as T", import_line+"import * as T"),
+                (where, " const updateCertificate=recessCertificate(root,inner,root.getObjectByName('certificate'));\n"+where),
+                ("return {root,update(dt){", "return {root,update(dt,camera,depthScale){updateCertificate(camera,depthScale);"),
+            ])
+        else:
+            edit(path, [
+                ("import * as T", import_line+"import * as T"),
+                (clue, ""),
+                (where, " const updateCertificate=recessCertificate(root,inner,root.getObjectByName('certificate'));\n root.updateMatrixWorld(true);createFrameMask(root,inner,masks);\n"+where),
+                ("return {root,update(dt){", "return {root,update(dt,camera,depthScale){updateCertificate(camera,depthScale);"),
+            ])
+    edit("series-viewer.js", [
+        ("./series-scene.js?v=2", "./series-scene.js?v=3"),
+        ("./series-kratib.js?v=1", "./series-kratib.js?v=2"),
+        ("activeScene.update(dt)", "activeScene.update(dt,camera,(ar?.active&&ar.mode==='camera') ? .45 : 1)"),
+    ])
+    edit("index.html", [("series-viewer.js?v=2", "series-viewer.js?v=3")])
+
+apply_certificate_peek(root)
