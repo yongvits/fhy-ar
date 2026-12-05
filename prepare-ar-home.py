@@ -204,3 +204,31 @@ def apply_feet_layout(root):
     change("index.html", "series-viewer.js?v=3", "series-viewer.js?v=4")
 
 apply_feet_layout(root)
+
+# Lift the FHY certificate without changing the other cards or owner names.
+(root / 'fhy-certificate-position.js').write_text("import {Vector3,EqualStencilFunc,KeepStencilOp} from './vendor/three.js';\n\n// Keep the original inscription, attitude and AR scene assets. Seat the\n// plaque higher up beside the feet, behind the front artwork and inside\n// the opening used by the FHY figure.\nexport function liftFhyCertificate(root,model){\n const board=root.getObjectByName('certificate');\n if(!board?.parent)throw Error('FHY certificate mesh missing');\n board.position.copy(board.parent.worldToLocal(root.localToWorld(new Vector3(-.086,-.163,-.103))));\n board.scale.multiplyScalar(.82);\n let clip;\n model.traverse(o=>{if(!clip&&o.userData.frameClip)clip=o.userData.frameClip;});\n if(!clip)throw Error('FHY cabinet aperture missing');\n board.userData.frameClip=clip;\n const mats=Array.isArray(board.material)?board.material:[board.material];\n for(const mat of mats)Object.assign(mat,{\n  stencilWrite:clip.enabled,stencilRef:1,stencilFunc:EqualStencilFunc,\n  stencilFail:KeepStencilOp,stencilZFail:KeepStencilOp,stencilZPass:KeepStencilOp\n });\n board.visible=false;\n const eye=new Vector3();\n return (camera,depthScale=1)=>{\n  camera.getWorldPosition(eye);root.worldToLocal(eye);\n  const z=eye.z*depthScale, angle=Math.atan2(eye.y,Math.hypot(eye.x,z))*180/Math.PI;\n  board.visible=z>0&&angle>=(board.visible?10:15);\n  for(const mat of mats)mat.stencilWrite=clip.enabled;\n  return board.visible;\n };\n}\n")
+def apply_fhy_certificate_lift(root):
+    for name in ("series-viewer.js","fhy-motion-viewer.js"):
+        file = root / name
+        src = file.read_text()
+        def once(a,b):
+            nonlocal src
+            if src.count(a) != 1:
+                raise RuntimeError("Unexpected FHY certificate source in " + name)
+            src = src.replace(a,b,1)
+        once("import * as T", "import {liftFhyCertificate} from './fhy-certificate-position.js?v=1';\nimport * as T")
+        once("applyFhyReferenceMaterial(model,reference);","applyFhyReferenceMaterial(model,reference);\nconst updateFhyCertificate=liftFhyCertificate(root,model);")
+        once("renderer.render(world,camera);","updateFhyCertificate(camera,(ar?.active&&ar.mode==='camera') ? .45 : 1);renderer.render(world,camera);")
+        file.write_text(src)
+    for page,a,b in (
+        ("index.html","series-viewer.js?v=4","series-viewer.js?v=5"),
+        ("fhy-solo.html","fhy-motion-viewer.js?v=0.22-ar4","fhy-motion-viewer.js?v=0.22-ar5"),
+        ("fhy-motion.html","fhy-motion-viewer.js?v=0.22","fhy-motion-viewer.js?v=0.22-cert"),
+    ):
+        file=root/page
+        html=file.read_text()
+        if html.count(a)!=1:
+            raise RuntimeError("Unexpected FHY page entry point: " + page)
+        file.write_text(html.replace(a,b,1))
+
+apply_fhy_certificate_lift(root)
