@@ -648,3 +648,21 @@ for file,edits in [
     for before,after in edits:
         content=one(content,before,after)
     f.write_text(content,encoding="utf-8")
+
+# STICK: correct the cabinet-local placement against the printed pose
+# and the first on-phone scan, keeping the original local animation.
+for path,edits in [
+ ("index.html",[("series-viewer.js?v=21","series-viewer.js?v=22")]),
+ ("series-viewer.js",[("series-stick.js?v=1","series-stick.js?v=2")]),
+ ("stick-preview.html",[("stick-preview.js?v=1","stick-preview.js?v=2"),("./?v=stick1","./?v=stickpose2")]),
+ ("stick-preview.js",[("series-stick.js?v=1","series-stick.js?v=2")]),
+ ("series-stick.js",[
+  ("new T.Vector3(-.105,.018,-.062)","new T.Vector3(-.094,.045,-.062)"),
+  ('pivot.rotation.set(0,-.66,.32,"ZYX")','pivot.rotation.set(-.30,-.68,.29,"ZYX")'),
+ ]),
+]:
+ f=root/path
+ content=f.read_text(encoding="utf-8")
+ for before,after in edits:
+  content=one(content,before,after)
+ f.write_text(content,encoding="utf-8")
