@@ -337,3 +337,50 @@ def install_kratib_tongue(root):
             content=one(content,before,after)
         file.write_text(content)
 install_kratib_tongue(root)
+
+# TEMPURO #011: derived web assets only, generated from the original project.
+tempuro_bundle=Path(__file__).with_name("CircuStar-Tempuro.zip")
+if hashlib.sha256(tempuro_bundle.read_bytes()).hexdigest()!="b46006915e728f1062a2c6f38a7d262587a738428a67df6c9b91cd26f99be4cc":
+    raise RuntimeError("Unexpected TEMPURO asset bundle")
+with zipfile.ZipFile(tempuro_bundle) as extension:
+    if not all(p.startswith("tempuro/") or p in ("posters/tempuro.webp","series-tempuro.js") for p in extension.namelist()):
+        raise RuntimeError("Unexpected TEMPURO asset path")
+    extension.extractall(root)
+
+def install_tempuro(root):
+    editor=[
+        ("index.html",[
+            ("FHY + Onimaro + KRATIB</title>", "FHY + ONIMARU + KRATIB + TEMPURO</title>"),
+            ("Three cards to scan", "Four cards to scan"),
+            ("<figcaption>KRATIB</figcaption></figure></div>", '<figcaption>KRATIB</figcaption></figure><figure id="series-tempuro" hidden><img class="fhy-guide-image" src="posters/tempuro.webp" alt="TEMPURO card"><figcaption>TEMPURO</figcaption></figure></div>'),
+            ("fast-camera-home.js?v=1", "fast-camera-home.js?v=2"),
+            ("series-viewer.js?v=10", "series-viewer.js?v=11"),
+        ]),
+        ("fast-camera-home.js", [("['fhy','onimaro','kratib']", "['fhy','onimaro','kratib','tempuro']")]),
+        ("series-viewer.js", [
+            ("series-session.js?v=4", "series-session.js?v=5"),
+            ("then(m=>m.loadKratibScene())]};", "then(m=>m.loadKratibScene())],\n tempuro:['TEMPURO',()=>import('./series-tempuro.js?v=1').then(m=>m.loadTempuroScene())]};"),
+            ("roi:[.18,.24,.64,.59]}]", "roi:[.18,.24,.64,.59]},{id:'tempuro',url:'./tempuro/print-target.webp',physicalWidth:.3,roi:[.18,.22,.64,.57]}]"),
+        ]),
+        ("series-session.js", [("series-controller.js?v=2","series-controller.js?v=3")]),
+        ("series-controller.js", [
+            ("series-worker.js?v=1","series-worker.js?v=2"),
+            ("Target ready · FHY + Onimaro + KRATIB","Target ready · CircusStar"),
+        ]),
+        ("series-worker.js", [("series-tracker.js?v=1","series-tracker.js?v=2")]),
+        ("series-tracker.js", [
+            ("  const best=options.sort", """  if(this.selected){
+   // Preserve the short hold, but clear stale optical-flow state once the
+   // held card is truly gone so the next card starts with fresh detection.
+   this.engine.reset();this.selected=null;this.candidate=null;this.streak=0;
+  }
+  const best=options.sort"""),
+        ]),
+    ]
+    for path,pairs in editor:
+        file=root/path
+        content=file.read_text()
+        for before,after in pairs:
+            content=one(content,before,after)
+        file.write_text(content)
+install_tempuro(root)
