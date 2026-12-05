@@ -420,3 +420,35 @@ for path,pairs in [
     for before,after in pairs:
         content=one(content,before,after)
     f.write_text(content,encoding="utf-8")
+
+# PUNGPUNG #004: add only the derived, tested WebAR assets.
+pungpung_bundle=Path(__file__).with_name("CircuStar-Pungpung.zip")
+if hashlib.sha256(pungpung_bundle.read_bytes()).hexdigest()!="4d0b85cbb25d020d9461bfcb03e438a2ab5a93bf148e1844bf49284a7e5ee42e":
+    raise RuntimeError("Unexpected PUNGPUNG asset bundle")
+with zipfile.ZipFile(pungpung_bundle) as extension:
+    if not all(p.startswith("pungpung/") or p in ("posters/pungpung.webp","series-pungpung.js") for p in extension.namelist()):
+        raise RuntimeError("Unexpected PUNGPUNG asset path")
+    extension.extractall(root)
+for pung_path,edits in [
+    ("index.html",[
+        ("FHY + ONIMARU + KRATIB + TEMPURO</title>","FHY + ONIMARU + KRATIB + TEMPURO + PUNGPUNG</title>"),
+        ("Four cards to scan","Five cards to scan"),
+        ("<figcaption>TEMPURO</figcaption></figure></div>",'<figcaption>TEMPURO</figcaption></figure><figure id="series-pungpung" hidden><img class="fhy-guide-image" src="posters/pungpung.webp" alt="PUNGPUNG card"><figcaption>PUNGPUNG</figcaption></figure></div>'),
+        ("fast-camera-home.js?v=2","fast-camera-home.js?v=3"),
+        ("series-viewer.js?v=13","series-viewer.js?v=14"),
+    ]),
+    ("fast-camera-home.js", [("['fhy','onimaro','kratib','tempuro']","['fhy','onimaro','kratib','tempuro','pungpung']")]),
+    ("series-viewer.js",[
+        ("then(m=>m.loadTempuroScene())]};","then(m=>m.loadTempuroScene())],\n pungpung:['PUNGPUNG',()=>import('./series-pungpung.js?v=1').then(m=>m.loadPungpungScene())]};"),
+        ("roi:[.18,.22,.64,.57]}]","roi:[.18,.22,.64,.57]},{id:'pungpung',url:'./pungpung/print-target.webp',physicalWidth:.3,roi:[.15,.22,.70,.60]}]"),
+    ]),
+]:
+    f=root/pung_path
+    content=f.read_text(encoding="utf-8")
+    for before,after in edits:
+        content=one(content,before,after)
+    f.write_text(content,encoding="utf-8")
+
+# Independent 3D preview: no camera or print is needed.
+(root/"pungpung-preview.html").write_text("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><meta name=\"color-scheme\" content=\"dark\">\n<title>PUNGPUNG #004 · 3D Preview</title>\n<style>\n*{box-sizing:border-box}\nbody{margin:0;background:#111720;color:#f8edd6;font:15px system-ui,sans-serif}\nmain{height:100dvh;min-height:320px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:1160px;margin:auto;padding:0 max(14px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px,env(safe-area-inset-left));}\nheader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}\nh1{font:700 clamp(16px,4.4vw,24px) Georgia,serif;letter-spacing:.04em;margin:0}\na,button{color:#ffe4ae;border:1px solid #8a724a;border-radius:999px;padding:9px 13px;background:#151c26;text-decoration:none;font:600 13px system-ui}\nbutton:disabled{opacity:.55}\n#stage{position:relative;overflow:hidden;border:1px solid #786547;border-radius:11px;background:radial-gradient(ellipse,#30363b,#11161d 72%);min-height:0}\ncanvas{display:block;width:100%;height:100%;touch-action:none}\n#status{position:absolute;z-index:1;pointer-events:none;inset:0;display:grid;place-items:center;text-align:center;padding:1rem;color:#ffe4ae}\n#status[hidden]{display:none}\n#fallback{width:100%;height:100%;object-fit:contain}\nfooter{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;color:#c8bdab;font-size:12px}\n.controls{display:flex;gap:6px;white-space:nowrap}\n</style>\n</head>\n<body>\n<main>\n<header><h1>PUNGPUNG #004 · 3D Preview</h1><a href=\"./?v=pungpung1\">Open AR</a></header>\n<div id=\"stage\" aria-label=\"Interactive 3D preview\"><div id=\"status\" role=\"status\">Loading PUNGPUNG…</div><img id=\"fallback\" alt=\"PUNGPUNG printed card\" src=\"posters/pungpung.webp\" hidden></div>\n<footer><span>Drag to orbit · Pinch or scroll to zoom</span><div class=\"controls\"><button type=\"button\" id=\"pause\" disabled>Pause</button><button type=\"button\" id=\"reset\" disabled>Reset</button></div></footer>\n</main>\n<script type=\"module\" src=\"./pungpung-preview.js?v=1\"></script>\n</body>\n</html>\n",encoding="utf-8")
+(root/"pungpung-preview.js").write_text("import * as T from './vendor/three.js';\nimport {OrbitControls} from './vendor/OrbitControls.js';\nimport {loadPungpungScene} from './series-pungpung.js?v=1';\n\nconst stage=document.getElementById('stage'), status=document.getElementById('status');\nconst pause=document.getElementById('pause'),reset=document.getElementById('reset');\ntry{\n const renderer=new T.WebGLRenderer({antialias:true,stencil:true,alpha:true});\n renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));\n renderer.outputColorSpace=T.SRGBColorSpace;\n renderer.setClearColor(0x000000,0);\n const scene=new T.Scene();\n const camera=new T.PerspectiveCamera(36,1,.01,8);\n camera.position.set(0,.012,.76);\n const controls=new OrbitControls(camera,renderer.domElement);\n controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.09;\n controls.minDistance=.37;controls.maxDistance=1.4;\n controls.minPolarAngle=.80;controls.maxPolarAngle=1.93;\n controls.minAzimuthAngle=-1.00;controls.maxAzimuthAngle=1.00;\n controls.target.set(0,.012,-.05);controls.update();controls.saveState();\n const costume=await loadPungpungScene();\n scene.add(costume.root);stage.appendChild(renderer.domElement);\n const fit=()=>{\n  const w=stage.clientWidth,h=stage.clientHeight, a=Math.max(.1,w/h);\n  renderer.setSize(w,h,false);\n  camera.aspect=a;\n  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(18))*Math.max(1,.68/a)));\n  camera.updateProjectionMatrix();\n };\n new ResizeObserver(fit).observe(stage);fit();\n let playing=true,last=performance.now();\n pause.disabled=reset.disabled=false;\n pause.addEventListener('click',()=>{playing=!playing;pause.textContent=playing?'Pause':'Play';});\n reset.addEventListener('click',()=>controls.reset());\n let ready=false;\n renderer.setAnimationLoop(now=>{\n  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;\n  controls.update();costume.update(playing?dt:0,camera,1);renderer.render(scene,camera);\n  if(!ready){\n   ready=true;status.hidden=true;stage.dataset.previewReady='true';\n  }\n });\n}catch(error){\n console.error(error);\n document.getElementById('fallback').hidden=false;\n status.textContent='3D preview could not start on this browser.';\n}\n",encoding="utf-8")
