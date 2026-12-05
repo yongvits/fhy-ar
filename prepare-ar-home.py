@@ -397,3 +397,26 @@ for tempuro_path,before,after in [
 ]:
     f=root/tempuro_path
     f.write_text(one(f.read_text(),before,after),encoding="utf-8")
+
+# TEMPURO: the two gray pilaster/ornament layers indicated in the photo
+# belong inside the cabinet, behind the duo, not on the gold frontage.
+for path,pairs in [
+    ("index.html",[("series-viewer.js?v=12","series-viewer.js?v=13")]),
+    ("series-viewer.js",[("series-tempuro.js?v=2","series-tempuro.js?v=3")]),
+    ("series-tempuro.js",[
+        ("const interiorOrder={BG:8,'05':20,'6':21,'7':22,'04':30,'03':40};",
+         "const interiorOrder={BG:8,'05':20,'6':21,'7':22,'04':30,'03':40,'02':50,'01':60};"),
+        ("const frontOrder={'01':96,'02':94,Circur:100","const frontOrder={Circur:100"),
+        ("""   // These are the decorative face and side pilasters, not background.
+   // Keep framing similar head-on while moving them to the mouth of the box.
+   const z=n.name==='01'?-.007:-.015, k=(.55-z)/(.55-o.position.z);""",
+         """   // Gray decorative layers are scenery: behind the duo, ahead of the curtain.
+   // Match the front-on placement of the print, with real inset parallax.
+   const z=n.name==='01'?-.255:-.285, k=(.55-z)/(.55-o.position.z);"""),
+    ]),
+]:
+    f=root/path
+    content=f.read_text(encoding="utf-8")
+    for before,after in pairs:
+        content=one(content,before,after)
+    f.write_text(content,encoding="utf-8")
