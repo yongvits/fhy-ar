@@ -318,3 +318,22 @@ def install_kratib_eyelids(root):
     change("series-viewer.js",[("./series-kratib.js?v=3","./series-kratib.js?v=4")])
     change("index.html",[("series-viewer.js?v=7","series-viewer.js?v=8")])
 install_kratib_eyelids(root)
+
+# KRATIB's two tongue-only tip joints get staggered follow-through.
+(root/"kratib-tongue.js").write_text("import * as T from './vendor/three.js';\n\n// These two distal joints are weighted exclusively to the tongue in the\n// original KRATIB rig. Keep the mouth attachment and all other joints intact.\nconst controls = [\n ['Pig_Head02_(5).quaternion', .033, .038, .90],\n ['Pig_Head02_(6).quaternion', .071, .052, .86],\n];\nexport function softenKratibTongue(clip) {\n const duration=clip.duration;\n if(Math.abs(duration-2)>.01) return clip.tracks;\n const tracks=new Map(clip.tracks.map(t=>[t.name,t]));\n if(controls.some(([key])=>tracks.get(key)?.ValueTypeName!=='quaternion' || tracks.get(key).getValueSize()!==4)){\n  return clip.tracks;\n }\n const count=Math.round(duration*90);\n for(const [key,delay,radius,gain] of controls){\n  const src=tracks.get(key), input=src.createInterpolant(new Float32Array(4));\n  const q=new T.Quaternion(), avg=new T.Quaternion(), neutral=new T.Quaternion().fromArray(src.values).normalize();\n  const times=new Float32Array(count+1), values=new Float32Array((count+1)*4);\n  const first=src.times[0],last=src.times.at(-1),seamQ=new T.Quaternion();\n  function sample(t){\n   t=((t%duration)+duration)%duration;\n   if(t>=first&&t<=last) return q.fromArray(input.evaluate(t)).normalize();\n   // Source keys start one frame in. Bridge the last/first source keys so\n   // delayed sampling is continuous across the existing two-second loop.\n   const wrap=t<first?t+duration:t;\n   return q.fromArray(src.values,src.values.length-4).normalize()\n    .slerp(seamQ.fromArray(src.values).normalize(),(wrap-last)/(first+duration-last));\n  }\n  for(let i=0;i<count;i++){\n   const t=i*duration/count, d=t-delay;\n   times[i]=t;\n   avg.copy(sample(d-radius));\n   avg.slerp(sample(d-radius*.5),2/3);\n   avg.slerp(sample(d),3/6);\n   avg.slerp(sample(d+radius*.5),2/8);\n   avg.slerp(sample(d+radius),1/9);\n   avg.slerp(neutral,1-gain).normalize().toArray(values,4*i);\n  }\n  times[count]=duration;\n  values.set(values.subarray(0,4),count*4);\n  tracks.set(key,new T.QuaternionKeyframeTrack(key,times,values));\n }\n return clip.tracks.map(t=>tracks.get(t.name));\n}\n",encoding="utf-8")
+def install_kratib_tongue(root):
+    for path,pairs in [
+        ("kratib-look.js",[
+            ("import {buildKratibEyelids}","import {softenKratibTongue} from './kratib-tongue.js?v=1';\nimport {buildKratibEyelids}"),
+            ("[...body.tracks,...face.tracks,...eyelids.tracks]", "[...softenKratibTongue(body),...face.tracks,...eyelids.tracks]"),
+        ]),
+        ("series-kratib.js",[("./kratib-look.js?v=blink9","./kratib-look.js?v=tongue10")]),
+        ("series-viewer.js",[("./series-kratib.js?v=4","./series-kratib.js?v=5")]),
+        ("index.html",[("series-viewer.js?v=8","series-viewer.js?v=9")]),
+    ]:
+        file=root/path
+        content=file.read_text()
+        for before,after in pairs:
+            content=one(content,before,after)
+        file.write_text(content)
+install_kratib_tongue(root)
