@@ -457,3 +457,31 @@ for pung_path,edits in [
 (root/"pungpung-preview.js").write_text("import * as T from './vendor/three.js';\nimport {OrbitControls} from './vendor/OrbitControls.js';\nimport {loadPungpungScene} from './series-pungpung.js?v=1';\n\nconst stage=document.getElementById('stage'), status=document.getElementById('status');\nconst pause=document.getElementById('pause'),reset=document.getElementById('reset');\ntry{\n let renderer;\n try{\n  renderer=new T.WebGLRenderer({antialias:true,stencil:true,alpha:true});\n  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));\n  renderer.outputColorSpace=T.SRGBColorSpace;\n  renderer.setClearColor(0x000000,0);\n }catch{\n  const {FhyMaterialSoftware}=await import('./fhy-material-software.js?v=0.21');\n  renderer=new FhyMaterialSoftware();\n }\n const scene=new T.Scene();\n const camera=new T.PerspectiveCamera(36,1,.01,8);\n camera.position.set(0,.012,.76);\n const controls=new OrbitControls(camera,renderer.domElement);\n controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.09;\n controls.minDistance=.37;controls.maxDistance=1.4;\n controls.minPolarAngle=.80;controls.maxPolarAngle=1.93;\n controls.minAzimuthAngle=-1.00;controls.maxAzimuthAngle=1.00;\n controls.target.set(0,.012,-.05);controls.update();controls.saveState();\n const costume=await loadPungpungScene();\n scene.add(costume.root);stage.appendChild(renderer.domElement);\n if(renderer.software)costume.root.traverse(o=>{if(o.isMesh&&o.renderOrder===105)o.userData.fhyForeground=true;});\n const fit=()=>{\n  const w=stage.clientWidth,h=stage.clientHeight, a=Math.max(.1,w/h);\n  if(renderer.software){const limit=Math.min(1,560/w,670/h);renderer.setSize(Math.max(1,Math.round(w*limit)),Math.max(1,Math.round(h*limit)));}else renderer.setSize(w,h,false);\n  camera.aspect=a;\n  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(18))*Math.max(1,.68/a)));\n  camera.updateProjectionMatrix();\n };\n new ResizeObserver(fit).observe(stage);fit();\n let playing=true,last=performance.now();\n pause.disabled=reset.disabled=false;\n pause.addEventListener('click',()=>{playing=!playing;pause.textContent=playing?'Pause':'Play';});\n reset.addEventListener('click',()=>controls.reset());\n let ready=false;\n function draw(now){\n  if(renderer.software)requestAnimationFrame(draw);\n  if(ready&&renderer.software&&now-last<85)return;\n  const dt=Math.min(.24,Math.max(0,(now-last)/1000));last=now;\n  controls.update();costume.update(playing?dt:0,camera,1);renderer.render(scene,camera);\n  if(!ready){\n   ready=true;status.hidden=true;stage.dataset.previewReady='true';\n  }\n }\n if(renderer.software)requestAnimationFrame(draw);else renderer.setAnimationLoop(draw);\n}catch(error){\n console.error(error);\n document.getElementById('fallback').hidden=false;\n status.textContent='3D preview could not start on this browser.';\n}\n",encoding="utf-8")
 pung_preview=root/"pungpung-preview.html"
 pung_preview.write_text(one(pung_preview.read_text(encoding="utf-8"),"pungpung-preview.js?v=1","pungpung-preview.js?v=2"),encoding="utf-8")
+
+# Spin only PUNGPUNG's seven colored buckle faces. The baked belt, casing
+# and original transform of the buckle stay attached to the authored rig.
+for wheel_path,edits in [
+    ("index.html",[("series-viewer.js?v=14","series-viewer.js?v=15")]),
+    ("series-viewer.js",[("series-pungpung.js?v=1","series-pungpung.js?v=2")]),
+    ("pungpung-preview.html",[("pungpung-preview.js?v=2","pungpung-preview.js?v=3"),("./?v=pungpung1","./?v=pungspin1")]),
+    ("pungpung-preview.js",[("series-pungpung.js?v=1","series-pungpung.js?v=2")]),
+    ("series-pungpung.js",[
+        (" const bodyMixer=sourceMixer(character,spec.body,rig);", """ const wheel=rig.getObjectByName(T.PropertyBinding.sanitizeNodeName('04_Mr.Pungpung_Bake_UV:Layer2'));
+ if(!wheel||wheel.children.length!==7||wheel.children.some(piece=>!piece.isMesh))throw Error('PUNGPUNG buckle wheel missing');
+ const buckleSpin=new T.Group();
+ buckleSpin.name='PUNGPUNG buckle color wheel';
+ // The authored segments are an XZ disc with its hub at local (0,0,0).
+ // Keep parent tracking and body animation intact; rotate about local Y.
+ for(const piece of [...wheel.children])buckleSpin.add(piece);
+ wheel.add(buckleSpin);
+ let bucklePhase=0;
+ const bodyMixer=sourceMixer(character,spec.body,rig);"""),
+        ("elapsed+=Math.min(.2,Math.max(0,dt));bodyMixer.update(dt);",
+         "const step=Math.min(.2,Math.max(0,dt));elapsed+=step;bucklePhase=(bucklePhase+step/3.2)%1;buckleSpin.rotation.y=bucklePhase*2*Math.PI;bodyMixer.update(dt);"),
+    ]),
+]:
+    f=root/wheel_path
+    content=f.read_text(encoding="utf-8")
+    for before,after in edits:
+        content=one(content,before,after)
+    f.write_text(content,encoding="utf-8")
