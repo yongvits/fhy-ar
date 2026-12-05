@@ -620,3 +620,31 @@ for path,edits in [
  for before,after in edits:
   content=one(content,before,after)
  f.write_text(content,encoding="utf-8")
+
+# STICK #014, seventh and final card in this CircuStar set.
+stick_bundle=Path(__file__).with_name("CircuStar-Stick.zip")
+if hashlib.sha256(stick_bundle.read_bytes()).hexdigest()!="e3b9b1bc0afa3e3ed6257c34bd031979628ad3b4b219cd73463572e62e9c643e":
+    raise RuntimeError("Unexpected STICK asset bundle")
+with zipfile.ZipFile(stick_bundle) as extension:
+    if not all(p.startswith("stick/") or p in ("posters/stick.webp","series-stick.js","stick-preview.html","stick-preview.js") for p in extension.namelist()):
+        raise RuntimeError("Unexpected STICK asset path")
+    extension.extractall(root)
+for file,edits in [
+    ("index.html",[
+        (" + SMILE</title>"," + SMILE + STICK</title>"),
+        ("Six cards to scan","Seven cards to scan"),
+        ('<figcaption>SMILE</figcaption></figure></div>', '<figcaption>SMILE</figcaption></figure><figure id="series-stick" hidden><img class="fhy-guide-image" src="posters/stick.webp" alt="STICK card"><figcaption>STICK</figcaption></figure></div>'),
+        ("fast-camera-home.js?v=4","fast-camera-home.js?v=5"),
+        ("series-viewer.js?v=20","series-viewer.js?v=21"),
+    ]),
+    ("fast-camera-home.js",[("['fhy','onimaro','kratib','tempuro','pungpung','smile']","['fhy','onimaro','kratib','tempuro','pungpung','smile','stick']")]),
+    ("series-viewer.js",[
+        ("then(m=>m.loadSmileScene())]};","then(m=>m.loadSmileScene())],\n stick:['STICK',()=>import('./series-stick.js?v=1').then(m=>m.loadStickScene({software:!!renderer.software}))]};"),
+        ("url:'./smile/print-target.webp',physicalWidth:.3,roi:[.06,.20,.88,.68]}]","url:'./smile/print-target.webp',physicalWidth:.3,roi:[.06,.20,.88,.68]},{id:'stick',url:'./stick/print-target.webp',physicalWidth:.3,roi:[.07,.22,.85,.63]}]"),
+    ]),
+]:
+    f=root/file
+    content=f.read_text(encoding="utf-8")
+    for before,after in edits:
+        content=one(content,before,after)
+    f.write_text(content,encoding="utf-8")
