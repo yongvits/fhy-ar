@@ -128,8 +128,8 @@ for capture in ("ar-capture.js", "ar-capture.css"):
 import hashlib
 import runpy
 import zipfile
-bundle=Path(__file__).with_name("CircuStar-Series.zip")
-if hashlib.sha256(bundle.read_bytes()).hexdigest()!="16e67bbcecb299e0b57a6eb809a67f4d7c39f68ffe70afaf2ccd3b67cd13fda6":
+bundle=Path(__file__).with_name("CircuStar-Series-3.zip")
+if hashlib.sha256(bundle.read_bytes()).hexdigest()!="df50db61e39bfc5445fefd2412670dcc02e86cc8db6f40b5e9db5fc600f48722":
     raise RuntimeError("CircuStar Series package checksum mismatch")
 with zipfile.ZipFile(bundle) as release:
     for entry in release.infolist():
