@@ -69,8 +69,8 @@ jobs:
               content = re.sub(r'<link\b[^>]*\brel=["\']apple-touch-icon(?:-precomposed)?["\'][^>]*>\s*', '', content, flags=re.I)
               content = re.sub(r'<meta\b[^>]*\bname=["\']apple-mobile-web-app-title["\'][^>]*>\s*', '', content, flags=re.I)
               tags = '<link rel="apple-touch-icon" sizes="180x180" href="./circustar-touch-icon-180.png">\n' + f'<meta name="apple-mobile-web-app-title" content="{label}">\n'
-              assert content.lower().count('</head>') == 1, filename
-              content = re.sub(r'</head>', lambda _: tags+'</head>', content, flags=re.I)
+              assert content.lower().count('</title>') == 1, filename
+              content = re.sub(r'</title>', lambda _: '</title>'+tags, content, flags=re.I)
               path.write_text(content, encoding='utf-8')
           PY
           test -s _site/index.html
