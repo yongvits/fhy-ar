@@ -680,3 +680,10 @@ for path,edits in [
  for before,after in edits:
   content=one(content,before,after)
  f.write_text(content,encoding="utf-8")
+
+# Keep the seven legacy cards intact and register the three Mushroom Town scenes
+# with the same camera/tracker; the original stand-alone previews also remain.
+town_hook = root / "mushroom-town" / "integrate-circu.py"
+if town_hook.exists():
+    runpy.run_path(str(town_hook), init_globals={"root": root})
+    town_hook.unlink()
