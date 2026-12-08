@@ -687,3 +687,15 @@ town_hook = root / "mushroom-town" / "integrate-circu.py"
 if town_hook.exists():
     runpy.run_path(str(town_hook), init_globals={"root": root})
     town_hook.unlink()
+    # Run the simulator after the viewer has assigned its Test target handler.
+    # Camera startup is unchanged for links without a demoCard parameter.
+    fast = root / "fast-camera-home.js"
+    fast.write_text(fast.read_text().replace("()=>{el('testAR').click();}", "()=>queueMicrotask(()=>el('testAR').click())"), encoding="utf-8")
+    home = root / "index.html"
+    home.write_text(home.read_text().replace("fast-camera-home.js?v=6", "fast-camera-home.js?v=7"), encoding="utf-8")
+    # Keep the 10-item main carousel and remove only the redundant three-up strip.
+    import re
+    content = home.read_text(encoding="utf-8")
+    content, strip_count = re.subn(r'<div id="town-guide-strip"[^>]*>.*?</div>', '', content, count=1, flags=re.S)
+    assert strip_count == 1
+    home.write_text(content, encoding="utf-8")
