@@ -699,3 +699,57 @@ if town_hook.exists():
     content, strip_count = re.subn(r'<div id="town-guide-strip"[^>]*>.*?</div>', '', content, count=1, flags=re.S)
     assert strip_count == 1
     home.write_text(content, encoding="utf-8")
+
+    # Town E01: sampled linework on the moving pig should not shimmer when
+    # minified. Never mipmap spritesheets, where adjacent frames can bleed.
+    from pathlib import Path
+
+    def refine_pig_textures(path):
+        p = root / path
+        src = p.read_text(encoding="utf-8")
+        src = one(src, " const useMaps=new Map();", """ const useMaps=new Map();
+ const pigInk=new WeakSet(), pigMaps=new WeakMap();""")
+        src = one(src, "if(!def.inner){if(!mat.map){mat.map=src;mat.needsUpdate=true;}return;}", """if(!def.inner){
+   if(!mat.map){
+    if(pigInk.has(mat)){
+     let ink=pigMaps.get(src);
+     if(!ink){ink=src.clone();ink.generateMipmaps=true;ink.minFilter=T.LinearMipmapLinearFilter;ink.anisotropy=4;ink.needsUpdate=true;pigMaps.set(src,ink);}
+     mat.map=ink;
+    }else mat.map=src;
+    mat.needsUpdate=true;
+   }
+   return;
+  }""")
+        p.write_text(src, encoding="utf-8")
+
+    refine_pig_textures("mushroom-town/circu-scene.js")
+    p = root / "mushroom-town/circu-scene.js"
+    src = p.read_text(encoding="utf-8")
+    src = one(src, "   o.add(mesh);", """   if(entry.id==='E01'&&['Body','Leg_L','Leg_R'].includes(n.name)&&spec.textures[n.tex]?.frames===1){
+    pigInk.add(m);m.alphaTest=.005;
+   }
+   o.add(mesh);""")
+    p.write_text(src, encoding="utf-8")
+
+    # When the E01 target briefly loses pose, hold the last paired video
+    # frame and overlay a little longer. A confirmed different target still
+    # switches immediately and the hard cutoff remains unchanged.
+    p = root / "series-session.js"
+    src = p.read_text(encoding="utf-8")
+    src = one(src, "const HOLD_MS=220, AR_DEPTH=.45;", """const HOLD_MS=220, AR_DEPTH=.45;
+const holdMs=id=>id==='town-e01'?300:HOLD_MS;""")
+    src = one(src, "now-this.lastPose<HOLD_MS", "now-this.lastPose<holdMs(this.targetId)")
+    p.write_text(src, encoding="utf-8")
+
+    for path, edits in [
+        ("index.html", [("series-viewer.js?v=24", "series-viewer.js?v=25")]),
+        ("series-viewer.js", [
+            ("series-session.js?v=6", "series-session.js?v=7"),
+            ("mushroom-town/circu-scene.js?v=5", "mushroom-town/circu-scene.js?v=6"),
+        ]),
+    ]:
+        p = root / path
+        src = p.read_text(encoding="utf-8")
+        for before, after in edits:
+            src = one(src, before, after)
+        p.write_text(src, encoding="utf-8")
