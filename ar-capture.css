@@ -18,3 +18,6 @@
 
 .fhy-fps[hidden]{display:none!important}
 .fhy-fps{position:fixed;z-index:11;left:12px;top:calc(env(safe-area-inset-top,0px) + 54px);padding:7px 10px;border-radius:8px;background:#151619de;color:#fff;pointer-events:none;white-space:pre-wrap;font:500 12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+
+.fhy-capture-result video{grid-column:1/-1;max-width:min(76vw,320px);max-height:48vh;justify-self:center;border-radius:12px;background:#000}
+.fhy-capture-result .fhy-download{grid-column:1/-1}

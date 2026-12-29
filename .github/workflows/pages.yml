@@ -2,7 +2,7 @@ name: Deploy FHY AR
 on:
   push:
     branches: [main]
-    paths: [FHY-AR-GitHub-Pages.zip, prepare-ar-home.py, .github/workflows/pages.yml]
+    paths: [FHY-AR-GitHub-Pages.zip, prepare-ar-home.py, ar-capture.js, ar-capture.css, 'vendor/video/**', .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +19,46 @@ jobs:
         run: |
           unzip -q FHY-AR-GitHub-Pages.zip -d _site
           python3 prepare-ar-home.py _site
+          mkdir -p _site/vendor/video
+          cp ar-capture.js ar-capture.css _site/
+          cp -a vendor/video/. _site/vendor/video/
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('_site')
+          for name in ('index.html', 'fhy-solo.html'):
+              page = root / name
+              html = page.read_text(encoding='utf-8')
+              for old, new in [('ar-capture.js?v=5','ar-capture.js?v=6'),('ar-capture.css?v=5','ar-capture.css?v=6')]:
+                  assert html.count(old)==1, (name, old)
+                  html=html.replace(old,new)
+              page.write_text(html,encoding='utf-8')
+          # The same recorder is available on both the combined scanner and
+          # the standalone Mushroom Town camera page. Preview/demo stay unchanged.
+          town = root / 'mushroom-town'
+          page = town / 'index.html'
+          html = page.read_text(encoding='utf-8')
+          for old,new in (
+              ('<html lang="th">','<html lang="th" class="fhy-kiosk">'),
+              ('</head>','<link rel="stylesheet" href="../ar-capture.css?v=6"></head>'),
+              ('<script type="module" src="town.js?v=5"></script>',
+               '<script src="../ar-capture.js?v=6"></script><script type="module" src="town.js?v=6"></script>'),
+          ):
+              assert html.count(old)==1, ('mushroom-town/index.html',old)
+              html=html.replace(old,new)
+          page.write_text(html,encoding='utf-8')
+          path=town / 'town.js'
+          source=path.read_text(encoding='utf-8')
+          old='renderer=new CanvasPortal();'
+          assert source.count(old)==1, old
+          source=source.replace(old,old+'renderer.software=true;')
+          old='  renderer.render(world,camera);'
+          assert source.count(old)==1, old
+          source=source.replace(old, old+'\n  document.documentElement.classList.toggle("fhy-live",!!ar?.active&&ar.mode==="camera"&&!preview&&!demo);\n  window.fhyCapture?.frame(ar,renderer,now);')
+          path.write_text(source,encoding='utf-8')
+          PY
+          test -s _site/vendor/video/finalizer.js
+          test -s _site/vendor/video/chunk-PFBOABDO.js
+          test -s _site/vendor/video/chunk-SHCUEPKW.js
           if command -v magick >/dev/null 2>&1; then
             raster=magick
           elif command -v convert >/dev/null 2>&1; then
@@ -67,3 +107,4 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+
